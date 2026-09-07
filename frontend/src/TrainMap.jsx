@@ -15,12 +15,23 @@ import { LINE_COLORS } from "./format.js";
  * Sizes are expressed as calc(var(--k) * Npx), which cancels the zoom out and
  * leaves text and markers at a constant size on screen.
  */
+// A pan ends in a click on whatever was under the cursor, which would other-
+// wise clear or change the selection.  Anything past this many pixels from the
+// press counts as a drag, not a click.
+const DRAG_SLOP = 5;
+
 export default function TrainMap({ geometry, trains, selection, onSelect }) {
   const selectedTrain = selection?.type === "train" ? selection.id : null;
   const selectedStation = selection?.type === "station" ? selection.name : null;
   const { width, height } = geometry.map;
   const containerRef = useRef(null);
   const [initialScale, setInitialScale] = useState(null);
+
+  const pressedAt = useRef(null);
+  const wasDrag = (e) => {
+    const from = pressedAt.current;
+    return !!from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_SLOP;
+  };
 
   const setZoomScale = (scale) => {
     containerRef.current?.style.setProperty("--k", String(1 / scale));
@@ -80,7 +91,8 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                 viewBox={`0 0 ${width} ${height}`}
                 width={width}
                 height={height}
-                onClick={() => onSelect(null)}
+                onPointerDown={(e) => (pressedAt.current = { x: e.clientX, y: e.clientY })}
+                onClick={(e) => !wasDrag(e) && onSelect(null)}
               >
                 {stations.map((s) => (
                   <g
@@ -89,6 +101,7 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                     style={{ transform: `translate(${s.x}px, ${s.y}px)` }}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (wasDrag(e)) return;
                       onSelect(selectedStation === s.name ? null : { type: "station", name: s.name });
                     }}
                   >
@@ -133,6 +146,7 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                       style={{ transform: `translate(${t.x}px, ${t.y}px)` }}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (wasDrag(e)) return;
                         onSelect(selected ? null : { type: "train", id: t.id });
                       }}
                     >
