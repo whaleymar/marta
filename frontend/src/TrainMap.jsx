@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
-import { LINE_COLORS, stationName } from "./format.js";
+import { LINE_COLORS } from "./format.js";
 
 /**
  * The map is the Wikipedia MARTA SVG at its natural size; trains are drawn in
@@ -27,13 +27,6 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
 
   // Markers keep a constant on-screen size as you zoom.
   const k = 1 / scale;
-  const stations = Object.entries(geometry.lines).flatMap(([line, info]) =>
-    info.stations.map((st) => ({ ...st, line }))
-  );
-  const seen = new Set();
-  const uniqueStations = stations.filter((s) =>
-    seen.has(s.name) ? false : seen.add(s.name)
-  );
 
   return (
     <div className="map" ref={containerRef}>
@@ -64,21 +57,6 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
                 height={height}
                 onClick={() => onSelect(null)}
               >
-                {/* station names appear once you have zoomed in a bit */}
-                {scale > initialScale * 2.5 &&
-                  uniqueStations.map((s) => (
-                    <text
-                      key={s.name}
-                      className="station-label"
-                      x={s.x}
-                      y={s.y - 14 * k}
-                      fontSize={11 * k}
-                      strokeWidth={3 * k}
-                    >
-                      {stationName(s.name)}
-                    </text>
-                  ))}
-
                 {trains.map((t) => {
                   const selected = t.id === selectedId;
                   return (
@@ -92,7 +70,15 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
                       }}
                     >
                       {selected && (
-                        <circle className="halo" r={16 * k} fill={LINE_COLORS[t.line]} />
+                        <>
+                          <circle className="halo" r={20 * k} fill={LINE_COLORS[t.line]} />
+                          <circle
+                            r={14 * k}
+                            fill="none"
+                            stroke="#11161c"
+                            strokeWidth={2.5 * k}
+                          />
+                        </>
                       )}
                       <circle
                         r={8 * k}
