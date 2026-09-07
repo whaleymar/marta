@@ -41,12 +41,15 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
     const el = containerRef.current;
     if (!el) return;
     const fit = () => {
-      const s = Math.min(el.clientWidth / width, el.clientHeight / height) * 0.98;
+      // exactly fills the viewport in its tighter dimension, so at the minimum
+      // zoom the map's edges sit flush with the screen rather than inside it
+      const s = Math.min(el.clientWidth / width, el.clientHeight / height);
       setInitialScale(s > 0 ? s : 1);
       setZoomScale(s > 0 ? s : 1);
     };
     fit();
-    window.addEventListener("resize", fit, { once: true });
+    // the fit scale is also the minimum zoom, so it has to track the window
+    window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, [width, height]);
 
@@ -69,10 +72,15 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
       {initialScale && (
         <TransformWrapper
           initialScale={initialScale}
-          minScale={initialScale * 0.8}
+          minScale={initialScale}
           maxScale={initialScale * 14}
           centerOnInit
-          limitToBounds={false}
+          // Keep the map covering the viewport: its edges can't be dragged
+          // inside.  disablePadding drops the library's 100px of overshoot, and
+          // leaving centerZoomedOut off pins the map centred whenever it is
+          // smaller than the viewport.
+          limitToBounds
+          disablePadding
           doubleClick={{ mode: "zoomIn", step: 0.7 }}
           wheel={{ step: 0.12 }}
           onTransformed={(_, state) => setZoomScale(state.scale)}
