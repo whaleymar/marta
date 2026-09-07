@@ -1,0 +1,13 @@
+[project]
+name = "marta-vis-backend"
+version = "0.1.0"
+description = "Polls MARTA's realtime rail feed and places each train on the map"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.27",
+    "uvicorn[standard]>=0.30",
+]
+
+[tool.uv]
+package = false

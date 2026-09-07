@@ -1,0 +1,122 @@
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
+import { LINE_COLORS, stationName } from "./format.js";
+
+/**
+ * The map is the Wikipedia MARTA SVG at its natural size; trains are drawn in
+ * an SVG overlay that shares its coordinate system, so a train's (x, y) from
+ * the backend lands exactly on the drawn line.
+ */
+export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
+  const { width, height } = geometry.map;
+  const containerRef = useRef(null);
+  const [initialScale, setInitialScale] = useState(null);
+  const [scale, setScale] = useState(1);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const fit = () => {
+      const s = Math.min(el.clientWidth / width, el.clientHeight / height) * 0.98;
+      setInitialScale(s > 0 ? s : 1);
+    };
+    fit();
+    window.addEventListener("resize", fit, { once: true });
+    return () => window.removeEventListener("resize", fit);
+  }, [width, height]);
+
+  // Markers keep a constant on-screen size as you zoom.
+  const k = 1 / scale;
+  const stations = Object.entries(geometry.lines).flatMap(([line, info]) =>
+    info.stations.map((st) => ({ ...st, line }))
+  );
+  const seen = new Set();
+  const uniqueStations = stations.filter((s) =>
+    seen.has(s.name) ? false : seen.add(s.name)
+  );
+
+  return (
+    <div className="map" ref={containerRef}>
+      {initialScale && (
+        <TransformWrapper
+          initialScale={initialScale}
+          minScale={initialScale * 0.8}
+          maxScale={initialScale * 14}
+          centerOnInit
+          limitToBounds={false}
+          doubleClick={{ mode: "zoomIn", step: 0.7 }}
+          wheel={{ step: 0.12 }}
+          onTransformed={(_, state) => setScale(state.scale)}
+        >
+          <TransformComponent wrapperClass="map-viewport" contentClass="map-content">
+            <div style={{ width, height, position: "relative" }}>
+              <img
+                src="/marta_map.svg"
+                width={width}
+                height={height}
+                alt="MARTA rail map"
+                draggable={false}
+              />
+              <svg
+                className="overlay"
+                viewBox={`0 0 ${width} ${height}`}
+                width={width}
+                height={height}
+                onClick={() => onSelect(null)}
+              >
+                {/* station names appear once you have zoomed in a bit */}
+                {scale > initialScale * 2.5 &&
+                  uniqueStations.map((s) => (
+                    <text
+                      key={s.name}
+                      className="station-label"
+                      x={s.x}
+                      y={s.y - 14 * k}
+                      fontSize={11 * k}
+                      strokeWidth={3 * k}
+                    >
+                      {stationName(s.name)}
+                    </text>
+                  ))}
+
+                {trains.map((t) => {
+                  const selected = t.id === selectedId;
+                  return (
+                    <g
+                      key={t.id}
+                      className="train"
+                      style={{ transform: `translate(${t.x}px, ${t.y}px)` }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelect(selected ? null : t.id);
+                      }}
+                    >
+                      {selected && (
+                        <circle className="halo" r={16 * k} fill={LINE_COLORS[t.line]} />
+                      )}
+                      <circle
+                        r={8 * k}
+                        fill={LINE_COLORS[t.line] || "#333"}
+                        stroke="#fff"
+                        strokeWidth={2.5 * k}
+                      />
+                      <text
+                        className="train-id"
+                        y={3.5 * k}
+                        fontSize={9 * k}
+                        fill="#fff"
+                      >
+                        {t.id}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          </TransformComponent>
+        </TransformWrapper>
+      )}
+      <div className="map-hint">scroll to zoom · drag to pan · click a train</div>
+    </div>
+  );
+}
