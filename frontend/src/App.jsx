@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import TrainMap from "./TrainMap.jsx";
 import TrainDetails from "./TrainDetails.jsx";
+import StationDetails from "./StationDetails.jsx";
 import { fetchGeometry, fetchTrains } from "./api.js";
 import { LINE_COLORS } from "./format.js";
 
@@ -12,7 +13,8 @@ export default function App() {
   const [geometry, setGeometry] = useState(null);
   const [feed, setFeed] = useState(null);
   const [error, setError] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
+  // { type: "train", id } | { type: "station", name } | null
+  const [selection, setSelection] = useState(null);
 
   useEffect(() => {
     fetchGeometry().then(setGeometry).catch((e) => setError(e.message));
@@ -37,19 +39,39 @@ export default function App() {
   }, []);
 
   const trains = feed?.trains ?? [];
-  const selected = useMemo(
-    () => trains.find((t) => t.id === selectedId) ?? null,
-    [trains, selectedId]
+  const selectedTrain = useMemo(
+    () => (selection?.type === "train" ? trains.find((t) => t.id === selection.id) ?? null : null),
+    [trains, selection]
   );
   // Station display names live with the map geometry, so the panel and the
   // map labels always agree.
-  const stationNames = useMemo(() => {
+  const stations = useMemo(() => {
     const out = {};
-    for (const line of Object.values(geometry?.lines ?? {})) {
-      for (const st of line.stations) out[st.name] = st.label;
+    for (const [line, info] of Object.entries(geometry?.lines ?? {})) {
+      for (const st of info.stations) {
+        out[st.name] = out[st.name] ?? { name: st.name, label: st.label, lines: [] };
+        out[st.name].lines.push(line);
+      }
     }
     return out;
   }, [geometry]);
+  const stationNames = useMemo(
+    () => Object.fromEntries(Object.values(stations).map((s) => [s.name, s.label])),
+    [stations]
+  );
+
+  // Every train reporting a stop at the selected station, soonest first.
+  const arrivals = useMemo(() => {
+    if (selection?.type !== "station") return [];
+    const out = [];
+    for (const train of trains) {
+      const stop = [train.next_stop, ...train.upcoming].find(
+        (s) => s.station === selection.name
+      );
+      if (stop) out.push({ train, eta_seconds: stop.eta_seconds });
+    }
+    return out.sort((a, b) => a.eta_seconds - b.eta_seconds);
+  }, [trains, selection]);
   const counts = useMemo(() => {
     const out = {};
     for (const t of trains) out[t.line] = (out[t.line] || 0) + 1;
@@ -87,18 +109,27 @@ export default function App() {
           <TrainMap
             geometry={geometry}
             trains={trains}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
+            selection={selection}
+            onSelect={setSelection}
           />
         ) : (
           <div className="map loading">loading map…</div>
         )}
         <aside>
-          <TrainDetails
-            train={selected}
-            stationNames={stationNames}
-            onClose={() => setSelectedId(null)}
-          />
+          {selection?.type === "station" ? (
+            <StationDetails
+              station={stations[selection.name]}
+              arrivals={arrivals}
+              onSelectTrain={(id) => setSelection({ type: "train", id })}
+              onClose={() => setSelection(null)}
+            />
+          ) : (
+            <TrainDetails
+              train={selectedTrain}
+              stationNames={stationNames}
+              onClose={() => setSelection(null)}
+            />
+          )}
         </aside>
       </main>
     </div>

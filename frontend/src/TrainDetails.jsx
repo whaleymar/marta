@@ -6,7 +6,10 @@ export default function TrainDetails({ train, stationNames, onClose }) {
   if (!train) {
     return (
       <div className="details empty">
-        <p>Click a train on the map to see where it is and whether it is running late.</p>
+        <p>
+          Click a train to see where it is and whether it is running late, or a station
+          for its next arrivals.
+        </p>
       </div>
     );
   }

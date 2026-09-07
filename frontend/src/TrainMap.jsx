@@ -15,7 +15,9 @@ import { LINE_COLORS } from "./format.js";
  * Sizes are expressed as calc(var(--k) * Npx), which cancels the zoom out and
  * leaves text and markers at a constant size on screen.
  */
-export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
+export default function TrainMap({ geometry, trains, selection, onSelect }) {
+  const selectedTrain = selection?.type === "train" ? selection.id : null;
+  const selectedStation = selection?.type === "station" ? selection.name : null;
   const { width, height } = geometry.map;
   const containerRef = useRef(null);
   const [initialScale, setInitialScale] = useState(null);
@@ -37,11 +39,14 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
     return () => window.removeEventListener("resize", fit);
   }, [width, height]);
 
-  // One entry per station, even where several lines share it.
+  // One entry per station, carrying every line that serves it.
   const stations = useMemo(() => {
     const seen = new Map();
-    for (const line of Object.values(geometry.lines)) {
-      for (const st of line.stations) if (!seen.has(st.name)) seen.set(st.name, st);
+    for (const [name, line] of Object.entries(geometry.lines)) {
+      for (const st of line.stations) {
+        if (!seen.has(st.name)) seen.set(st.name, { ...st, lines: [] });
+        seen.get(st.name).lines.push(name);
+      }
     }
     return [...seen.values()];
   }, [geometry]);
@@ -78,6 +83,35 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
                 onClick={() => onSelect(null)}
               >
                 {stations.map((s) => (
+                  <g
+                    key={s.name}
+                    className="station"
+                    style={{ transform: `translate(${s.x}px, ${s.y}px)` }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect(selectedStation === s.name ? null : { type: "station", name: s.name });
+                    }}
+                  >
+                    <g className="station-marker">
+                      {selectedStation === s.name && (
+                        <>
+                          <circle className="halo" r="17" fill="#11161c" />
+                          <circle r="12" fill="none" stroke="#11161c" strokeWidth="2.5" />
+                        </>
+                      )}
+                      {/* a bigger transparent disc so the dot is easy to hit */}
+                      <circle r="11" fill="transparent" />
+                      <circle
+                        r="7"
+                        fill="#fff"
+                        stroke={s.lines.length > 1 ? "#1f2933" : LINE_COLORS[s.lines[0]]}
+                        strokeWidth="3"
+                      />
+                    </g>
+                  </g>
+                ))}
+
+                {stations.map((s) => (
                   <text
                     key={s.name}
                     className="station-label"
@@ -91,7 +125,7 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
                 ))}
 
                 {trains.map((t) => {
-                  const selected = t.id === selectedId;
+                  const selected = t.id === selectedTrain;
                   return (
                     <g
                       key={t.id}
@@ -99,7 +133,7 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
                       style={{ transform: `translate(${t.x}px, ${t.y}px)` }}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onSelect(selected ? null : t.id);
+                        onSelect(selected ? null : { type: "train", id: t.id });
                       }}
                     >
                       {/* inner group carries the zoom cancellation, so the
@@ -129,7 +163,7 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
           </TransformComponent>
         </TransformWrapper>
       )}
-      <div className="map-hint">scroll to zoom · drag to pan · click a train</div>
+      <div className="map-hint">scroll to zoom · drag to pan · click a train or station</div>
     </div>
   );
 }

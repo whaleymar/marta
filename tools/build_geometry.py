@@ -93,7 +93,8 @@ API_TO_GTFS = {
 
 # Every station marker in the SVG is the same little circle repeated with a
 # different transform, so the only stable handle is the element id.  These were
-# read off the rendered map.
+# read off the rendered map.  We take their positions and then strip them, since
+# the frontend draws its own clickable dots.
 SVG_STATION_CIRCLES = {
     "NORTH SPRINGS STATION": "path11740",
     "SANDY SPRINGS STATION": "path11738",
@@ -406,12 +407,13 @@ def read_gtfs(path: Path):
     return out
 
 
-def strip_text(svg_path: Path, dest: Path) -> None:
-    """Write a copy of the map with every glyph outline removed.
+def strip_static_art(svg_path: Path, dest: Path) -> None:
+    """Write a copy of the map with the text and station dots removed.
 
-    All the map's text was converted to paths, which means it scales with the
-    map instead of staying legible.  Everything textual lives in paths whose id
-    starts with "text", plus two leader lines and the arrowhead marker they use.
+    Both scale with the map, which makes the text illegible when zoomed out and
+    leaves the dots unclickable; the frontend draws its own at a constant size.
+    Everything textual lives in paths whose id starts with "text", plus two
+    leader lines and the arrowhead marker they use.
     """
     for prefix, uri in (
         ("", "http://www.w3.org/2000/svg"),
@@ -428,12 +430,17 @@ def strip_text(svg_path: Path, dest: Path) -> None:
     for parent in tree.getroot().iter():
         for child in list(parent):
             pid = child.get("id") or ""
-            if (child.tag == SVG_NS + "path" and (pid.startswith("text") or pid in SVG_LEADER_PATHS)) \
+            drawn_by_frontend = (
+                pid.startswith("text")
+                or pid in SVG_LEADER_PATHS
+                or pid in set(SVG_STATION_CIRCLES.values())
+            )
+            if (child.tag == SVG_NS + "path" and drawn_by_frontend) \
                     or child.tag == SVG_NS + "defs":
                 parent.remove(child)
                 removed += 1
     tree.write(dest, xml_declaration=True, encoding="utf-8")
-    print(f"  stripped {removed} text/marker elements from the map")
+    print(f"  stripped {removed} text/station elements from the map")
 
 
 def download(url: str, dest: Path) -> Path:
@@ -536,7 +543,7 @@ def main() -> None:
     print(f"wrote {OUT_JSON.relative_to(ROOT)}")
 
     OUT_SVG.parent.mkdir(parents=True, exist_ok=True)
-    strip_text(svg_file, OUT_SVG)
+    strip_static_art(svg_file, OUT_SVG)
     print(f"wrote {OUT_SVG.relative_to(ROOT)}")
 
 

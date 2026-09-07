@@ -24,6 +24,14 @@ export function distance(meters) {
   return `${miles.toFixed(2)} mi (${(meters / 1000).toFixed(2)} km)`;
 }
 
+/** Compact schedule deviation for a list row, or null when near enough on time. */
+export function delayBadge(seconds) {
+  if (seconds == null) return null;
+  if (seconds >= 60) return { label: `${duration(seconds)} late`, tone: seconds >= 300 ? "bad" : "warn" };
+  if (seconds <= -60) return { label: `${duration(-seconds)} early`, tone: "warn" };
+  return null;
+}
+
 /** MARTA reports schedule deviation in seconds: positive means running late. */
 export function delayStatus(seconds) {
   if (seconds == null) return { label: "No schedule data", tone: "unknown" };

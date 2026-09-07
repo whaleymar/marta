@@ -57,6 +57,9 @@ main { display: flex; flex: 1; min-height: 0; }
    Multiplying a size by it cancels the zoom, so everything below keeps a
    constant size on screen without React re-rendering as you zoom. */
 .overlay .train { cursor: pointer; transition: transform 900ms linear; }
+.overlay .station { cursor: pointer; }
+.overlay .station-marker { transform: scale(var(--k)); }
+.overlay .station:hover .station-marker > circle:last-of-type { stroke-width: 4; }
 .overlay .train-marker { transform: scale(var(--k)); }
 .overlay .train text { text-anchor: middle; font-weight: 700; pointer-events: none; }
 .overlay .train-id { font-size: 9px; fill: #fff; }
@@ -116,6 +119,42 @@ aside { width: 340px; border-left: 1px solid var(--line); background: var(--pane
 .details dl > div { display: flex; justify-content: space-between; gap: 12px; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.line-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.muted { color: var(--muted); }
+
+.arrivals { list-style: none; margin: 8px 0 0; padding: 0; }
+.arrivals li + li { border-top: 1px solid var(--line); }
+.arrivals button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 4px;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.arrivals button:hover { background: #232c36; }
+.arrival-where { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.arrival-dest { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arrival-train { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.arrival-when { display: flex; flex-direction: column; align-items: flex-end; }
+.arrival-eta { font-variant-numeric: tabular-nums; font-weight: 600; }
+.arrival-delay { font-size: 12px; white-space: nowrap; }
+.arrival-delay.warn { color: #f3c460; }
+.arrival-delay.bad { color: #ff9b9b; }
 
 .upcoming { list-style: none; margin: 0; padding: 0; }
 .upcoming li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #232c36; }
