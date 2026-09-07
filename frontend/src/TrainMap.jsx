@@ -2,21 +2,27 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { LINE_COLORS } from "./format.js";
 
-// Labels are hidden until you zoom past these multiples of the fit-to-window
-// scale: tier 1 is always on, tier 3 is the crowded downtown knot.
-const TIER_ZOOM = { 1: 0, 2: 1.5, 3: 2.2 };
-
 /**
  * The map is the Wikipedia MARTA SVG with its baked-in text stripped out, so
  * station names are drawn here instead and stay the same size at every zoom
  * level.  Trains are drawn in an SVG overlay sharing the map's coordinate
  * system, so a train's (x, y) from the backend lands exactly on the drawn line.
+ *
+ * Nothing in here re-renders while you zoom.  Labels and markers live inside
+ * the zoomed layer, so the browser moves them with the map for free, and the
+ * only thing that changes is the CSS variable --k (= 1 / scale), written
+ * straight to the DOM in the same frame the zoom library writes its transform.
+ * Sizes are expressed as calc(var(--k) * Npx), which cancels the zoom out and
+ * leaves text and markers at a constant size on screen.
  */
 export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
   const { width, height } = geometry.map;
   const containerRef = useRef(null);
   const [initialScale, setInitialScale] = useState(null);
-  const [scale, setScale] = useState(1);
+
+  const setZoomScale = (scale) => {
+    containerRef.current?.style.setProperty("--k", String(1 / scale));
+  };
 
   useLayoutEffect(() => {
     const el = containerRef.current;
@@ -24,6 +30,7 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
     const fit = () => {
       const s = Math.min(el.clientWidth / width, el.clientHeight / height) * 0.98;
       setInitialScale(s > 0 ? s : 1);
+      setZoomScale(s > 0 ? s : 1);
     };
     fit();
     window.addEventListener("resize", fit, { once: true });
@@ -39,10 +46,7 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
     return [...seen.values()];
   }, [geometry]);
 
-  // Everything drawn in the overlay is counter-scaled by k, so it keeps a
-  // constant on-screen size however far you zoom in.
-  const k = 1 / scale;
-  const zoom = initialScale ? scale / initialScale : 1;
+  const offset = (dx, dy) => `translate(calc(var(--k) * ${dx}px), calc(var(--k) * ${dy}px))`;
 
   return (
     <div className="map" ref={containerRef}>
@@ -55,7 +59,7 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
           limitToBounds={false}
           doubleClick={{ mode: "zoomIn", step: 0.7 }}
           wheel={{ step: 0.12 }}
-          onTransformed={(_, state) => setScale(state.scale)}
+          onTransformed={(_, state) => setZoomScale(state.scale)}
         >
           <TransformComponent wrapperClass="map-viewport" contentClass="map-content">
             <div style={{ width, height, position: "relative" }}>
@@ -73,21 +77,18 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
                 height={height}
                 onClick={() => onSelect(null)}
               >
-                {stations
-                  .filter((s) => zoom >= TIER_ZOOM[s.label_tier])
-                  .map((s) => (
-                    <text
-                      key={s.name}
-                      className="station-label"
-                      x={s.x + s.label_dx * k}
-                      y={s.y + s.label_dy * k}
-                      textAnchor={s.label_anchor}
-                      fontSize={13 * k}
-                      strokeWidth={3.5 * k}
-                    >
-                      {s.label}
-                    </text>
-                  ))}
+                {stations.map((s) => (
+                  <text
+                    key={s.name}
+                    className="station-label"
+                    x={s.x}
+                    y={s.y}
+                    textAnchor={s.label_anchor}
+                    style={{ transform: offset(s.label_dx, s.label_dy) }}
+                  >
+                    {s.label}
+                  </text>
+                ))}
 
                 {trains.map((t) => {
                   const selected = t.id === selectedId;
@@ -101,26 +102,25 @@ export default function TrainMap({ geometry, trains, selectedId, onSelect }) {
                         onSelect(selected ? null : t.id);
                       }}
                     >
-                      {selected && (
-                        <>
-                          <circle className="halo" r={20 * k} fill={LINE_COLORS[t.line]} />
-                          <circle
-                            r={14 * k}
-                            fill="none"
-                            stroke="#11161c"
-                            strokeWidth={2.5 * k}
-                          />
-                        </>
-                      )}
-                      <circle
-                        r={8 * k}
-                        fill={LINE_COLORS[t.line] || "#333"}
-                        stroke="#fff"
-                        strokeWidth={2.5 * k}
-                      />
-                      <text className="train-id" y={3.5 * k} fontSize={9 * k} fill="#fff">
-                        {t.id}
-                      </text>
+                      {/* inner group carries the zoom cancellation, so the
+                          outer one is free to animate between positions */}
+                      <g className="train-marker">
+                        {selected && (
+                          <>
+                            <circle className="halo" r="20" fill={LINE_COLORS[t.line]} />
+                            <circle r="14" fill="none" stroke="#11161c" strokeWidth="2.5" />
+                          </>
+                        )}
+                        <circle
+                          r="8"
+                          fill={LINE_COLORS[t.line] || "#333"}
+                          stroke="#fff"
+                          strokeWidth="2.5"
+                        />
+                        <text className="train-id" y="3.5">
+                          {t.id}
+                        </text>
+                      </g>
                     </g>
                   );
                 })}

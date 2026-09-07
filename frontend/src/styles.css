@@ -51,18 +51,28 @@ main { display: flex; flex: 1; min-height: 0; }
   pointer-events: none;
 }
 
-.overlay { position: absolute; inset: 0; }
+.overlay { position: absolute; inset: 0; overflow: visible; }
+
+/* --k is 1 / zoom scale, written to .map by TrainMap on every transform.
+   Multiplying a size by it cancels the zoom, so everything below keeps a
+   constant size on screen without React re-rendering as you zoom. */
 .overlay .train { cursor: pointer; transition: transform 900ms linear; }
+.overlay .train-marker { transform: scale(var(--k)); }
 .overlay .train text { text-anchor: middle; font-weight: 700; pointer-events: none; }
+.overlay .train-id { font-size: 9px; fill: #fff; }
 .overlay .halo { opacity: 0.35; }
+
 .station-label {
+  font-size: calc(var(--k) * 13px);
+  font-weight: 600;
   fill: #10151b;
   stroke: #fff;
+  stroke-width: calc(var(--k) * 3.5px);
   paint-order: stroke;
   stroke-linejoin: round;
-  font-weight: 600;
   pointer-events: none;
 }
+
 aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
 
 .details { padding: 16px; }
