@@ -7,12 +7,6 @@ export const LINE_COLORS = {
 
 const DIRECTIONS = { N: "Northbound", S: "Southbound", E: "Eastbound", W: "Westbound" };
 
-export const stationName = (name) =>
-  (name || "")
-    .replace(/ STATION$/, "")
-    .toLowerCase()
-    .replace(/\b[a-z]/g, (c) => c.toUpperCase());
-
 export const direction = (d) => DIRECTIONS[d] || d;
 
 export function duration(seconds) {

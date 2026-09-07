@@ -1,7 +1,8 @@
 import React from "react";
-import { LINE_COLORS, delayStatus, direction, distance, duration, stationName } from "./format.js";
+import { LINE_COLORS, delayStatus, direction, distance, duration } from "./format.js";
 
-export default function TrainDetails({ train, onClose }) {
+export default function TrainDetails({ train, stationNames, onClose }) {
+  const name = (station) => stationNames[station] || station;
   if (!train) {
     return (
       <div className="details empty">
@@ -34,7 +35,7 @@ export default function TrainDetails({ train, onClose }) {
 
       <section>
         <h3>Next stop</h3>
-        <div className="next-stop">{stationName(next.station)}</div>
+        <div className="next-stop">{name(next.station)}</div>
         <dl>
           <div>
             <dt>Arrives in</dt>
@@ -57,7 +58,7 @@ export default function TrainDetails({ train, onClose }) {
           <ul className="upcoming">
             {train.upcoming.map((s) => (
               <li key={s.station}>
-                <span>{stationName(s.station)}</span>
+                <span>{name(s.station)}</span>
                 <span className="eta">{duration(s.eta_seconds)}</span>
               </li>
             ))}

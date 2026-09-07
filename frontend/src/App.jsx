@@ -41,6 +41,15 @@ export default function App() {
     () => trains.find((t) => t.id === selectedId) ?? null,
     [trains, selectedId]
   );
+  // Station display names live with the map geometry, so the panel and the
+  // map labels always agree.
+  const stationNames = useMemo(() => {
+    const out = {};
+    for (const line of Object.values(geometry?.lines ?? {})) {
+      for (const st of line.stations) out[st.name] = st.label;
+    }
+    return out;
+  }, [geometry]);
   const counts = useMemo(() => {
     const out = {};
     for (const t of trains) out[t.line] = (out[t.line] || 0) + 1;
@@ -85,7 +94,11 @@ export default function App() {
           <div className="map loading">loading map…</div>
         )}
         <aside>
-          <TrainDetails train={selected} onClose={() => setSelectedId(null)} />
+          <TrainDetails
+            train={selected}
+            stationNames={stationNames}
+            onClose={() => setSelectedId(null)}
+          />
         </aside>
       </main>
     </div>

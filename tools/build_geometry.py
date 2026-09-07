@@ -135,6 +135,63 @@ SVG_STATION_CIRCLES = {
     "AIRPORT STATION": "path8156",
 }
 
+# Station labels are drawn by the frontend, not baked into the map, so they can
+# keep a constant size while you zoom.  Each entry is
+# (display name, dx, dy, text-anchor, tier); the offsets are screen pixels from
+# the station dot, and the tier is the zoom level at which the label appears:
+# 1 = always, 2 = zoomed in, 3 = zoomed in far (the downtown knot).
+STATION_LABELS = {
+    # north / red
+    "NORTH SPRINGS STATION": ("North Springs", -14, 4, "end", 1),
+    "SANDY SPRINGS STATION": ("Sandy Springs", 14, 4, "start", 2),
+    "DUNWOODY STATION": ("Dunwoody", 14, 4, "start", 2),
+    "MEDICAL CENTER STATION": ("Medical Center", 14, 4, "start", 2),
+    "BUCKHEAD STATION": ("Buckhead", -14, 4, "end", 2),
+    "LINDBERGH STATION": ("Lindbergh Center", -14, 4, "end", 1),
+    # northeast / gold
+    "DORAVILLE STATION": ("Doraville", 14, 4, "start", 1),
+    "CHAMBLEE STATION": ("Chamblee", 14, 4, "start", 2),
+    "BROOKHAVEN STATION": ("Brookhaven", 14, 4, "start", 2),
+    "LENOX STATION": ("Lenox", 14, 4, "start", 2),
+    # midtown trunk
+    "ARTS CENTER STATION": ("Arts Center", 14, 4, "start", 2),
+    "MIDTOWN STATION": ("Midtown", 14, 4, "start", 2),
+    "NORTH AVE STATION": ("North Avenue", 14, 4, "start", 2),
+    "CIVIC CENTER STATION": ("Civic Center", 14, 4, "start", 2),
+    "PEACHTREE CENTER STATION": ("Peachtree Center", 14, 4, "start", 2),
+    # downtown knot
+    "FIVE POINTS STATION": ("Five Points", 0, 34, "middle", 1),
+    "OMNI DOME STATION": ("Dome/GWCC", 0, -16, "middle", 3),
+    "VINE CITY STATION": ("Vine City", 0, 22, "middle", 3),
+    "GARNETT STATION": ("Garnett", -14, 14, "end", 3),
+    "GEORGIA STATE STATION": ("Georgia State", 0, 34, "middle", 3),
+    "KING MEMORIAL STATION": ("King Memorial", -10, -18, "end", 2),
+    # west / blue
+    "HAMILTON E HOLMES STATION": ("H.E. Holmes", 0, -16, "middle", 1),
+    "WEST LAKE STATION": ("West Lake", 0, -16, "middle", 2),
+    "ASHBY STATION": ("Ashby", 0, 22, "middle", 2),
+    "BANKHEAD STATION": ("Bankhead", -14, 4, "end", 1),
+    # east / blue
+    "INMAN PARK STATION": ("Inman Park", 0, 22, "middle", 2),
+    "EDGEWOOD CANDLER PARK STATION": ("Edgewood/Candler Park", 30, -16, "middle", 2),
+    "EAST LAKE STATION": ("East Lake", 0, 22, "middle", 2),
+    "DECATUR STATION": ("Decatur", 0, -16, "middle", 2),
+    "AVONDALE STATION": ("Avondale", 0, -16, "middle", 2),
+    "KENSINGTON STATION": ("Kensington", 0, -16, "middle", 2),
+    "INDIAN CREEK STATION": ("Indian Creek", 0, 22, "middle", 1),
+    # south / red + gold
+    "WEST END STATION": ("West End", 14, 4, "start", 2),
+    "OAKLAND CITY STATION": ("Oakland City", -14, 4, "end", 2),
+    "LAKEWOOD STATION": ("Lakewood/Ft. McPherson", 14, 4, "start", 2),
+    "EAST POINT STATION": ("East Point", -14, 4, "end", 2),
+    "COLLEGE PARK STATION": ("College Park", -14, 4, "end", 2),
+    "AIRPORT STATION": ("Airport", 14, 4, "start", 1),
+}
+
+# The two thin leaders that pointed from a label to its station dot; they go
+# with the text.
+SVG_LEADER_PATHS = {"path26030", "path27112"}
+
 SAMPLES_PER_LINE = 600
 LAT0 = 33.78  # reference latitude for the local equirectangular projection
 
@@ -350,6 +407,36 @@ def read_gtfs(path: Path):
     return out
 
 
+def strip_text(svg_path: Path, dest: Path) -> None:
+    """Write a copy of the map with every glyph outline removed.
+
+    All the map's text was converted to paths, which means it scales with the
+    map instead of staying legible.  Everything textual lives in paths whose id
+    starts with "text", plus two leader lines and the arrowhead marker they use.
+    """
+    for prefix, uri in (
+        ("", "http://www.w3.org/2000/svg"),
+        ("inkscape", "http://www.inkscape.org/namespaces/inkscape"),
+        ("sodipodi", "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"),
+        ("dc", "http://purl.org/dc/elements/1.1/"),
+        ("cc", "http://web.resource.org/cc/"),
+        ("rdf", "http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
+    ):
+        ET.register_namespace(prefix, uri)
+
+    tree = ET.parse(svg_path)
+    removed = 0
+    for parent in tree.getroot().iter():
+        for child in list(parent):
+            pid = child.get("id") or ""
+            if (child.tag == SVG_NS + "path" and (pid.startswith("text") or pid in SVG_LEADER_PATHS)) \
+                    or child.tag == SVG_NS + "defs":
+                parent.remove(child)
+                removed += 1
+    tree.write(dest, xml_declaration=True, encoding="utf-8")
+    print(f"  stripped {removed} text/marker elements from the map")
+
+
 def download(url: str, dest: Path) -> Path:
     if dest.exists():
         print(f"  using cached {dest.name}")
@@ -392,8 +479,14 @@ def main() -> None:
             geo_off, s_geo = project(geo_pts, geo_cum, mx, my)
             px_off, s_px = project(px_pts, px_cum, *marker)
             anchors.append((s_geo, s_px))
+            display, dx, dy, anchor, tier = STATION_LABELS[api_name]
             stations.append({
                 "name": api_name,
+                "label": display,
+                "label_dx": dx,
+                "label_dy": dy,
+                "label_anchor": anchor,
+                "label_tier": tier,
                 "lat": stop["lat"],
                 "lon": stop["lon"],
                 "x": round(marker[0], 2),
@@ -445,7 +538,7 @@ def main() -> None:
     print(f"wrote {OUT_JSON.relative_to(ROOT)}")
 
     OUT_SVG.parent.mkdir(parents=True, exist_ok=True)
-    OUT_SVG.write_bytes(svg_file.read_bytes())
+    strip_text(svg_file, OUT_SVG)
     print(f"wrote {OUT_SVG.relative_to(ROOT)}")
 
 
