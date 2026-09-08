@@ -166,27 +166,29 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                       <g className="train-marker">
                         {selected && (
                           <>
-                            <circle className="halo" r="20" fill={LINE_COLORS[t.line]} />
-                            <circle r="14" fill="none" stroke="#11161c" strokeWidth="2.5" />
+                            <circle className="halo" r="22" fill={LINE_COLORS[t.line]} />
+                            <circle r="16" fill="none" stroke="#11161c" strokeWidth="2.5" />
                           </>
                         )}
                         {/* nub pointing the way the train is going along the
                             line; its base tucks under the disc */}
                         <path
-                          d="M 5 -5.5 L 17 0 L 5 5.5 Z"
+                          d="M 6 -6 L 19 0 L 6 6 Z"
                           fill="#11161c"
                           stroke="#fff"
                           strokeWidth="1"
                           strokeLinejoin="round"
                           style={{ transform: `rotate(${t.heading}deg)` }}
                         />
+                        {/* r leaves the id clear of the ring: the text is 15
+                            units wide, so it needs ~8.75 inside the stroke */}
                         <circle
-                          r="8"
+                          r="10"
                           fill={LINE_COLORS[t.line] || "#333"}
                           stroke="#fff"
                           strokeWidth="2.5"
                         />
-                        <text className="train-id" y="3.5">
+                        <text className="train-id" dominantBaseline="central">
                           {t.id}
                         </text>
                       </g>
