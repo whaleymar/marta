@@ -67,6 +67,12 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
 
   const offset = (dx, dy) => `translate(calc(var(--k) * ${dx}px), calc(var(--k) * ${dy}px))`;
 
+  const pickStation = (name) => (e) => {
+    e.stopPropagation();
+    if (wasDrag(e)) return;
+    onSelect(selectedStation === name ? null : { type: "station", name });
+  };
+
   return (
     <div className="map" ref={containerRef}>
       {initialScale && (
@@ -107,11 +113,7 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                     key={s.name}
                     className="station"
                     style={{ transform: `translate(${s.x}px, ${s.y}px)` }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (wasDrag(e)) return;
-                      onSelect(selectedStation === s.name ? null : { type: "station", name: s.name });
-                    }}
+                    onClick={pickStation(s.name)}
                   >
                     <g className="station-marker">
                       {selectedStation === s.name && (
@@ -140,6 +142,7 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                     y={s.y}
                     textAnchor={s.label_anchor}
                     style={{ transform: offset(s.label_dx, s.label_dy) }}
+                    onClick={pickStation(s.name)}
                   >
                     {s.label}
                   </text>

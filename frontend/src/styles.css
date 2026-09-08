@@ -73,7 +73,10 @@ main { display: flex; flex: 1; min-height: 0; }
   stroke-width: calc(var(--k) * 3.5px);
   paint-order: stroke;
   stroke-linejoin: round;
-  pointer-events: none;
+  cursor: pointer;
+  /* hit the whole label box where supported; elsewhere this is dropped and the
+     glyphs plus their halo stroke stay clickable */
+  pointer-events: bounding-box;
 }
 
 aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
