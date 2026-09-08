@@ -60,7 +60,9 @@ main { display: flex; flex: 1; min-height: 0; }
 .overlay .station { cursor: pointer; }
 .overlay .station-marker { transform: scale(var(--k)); }
 .overlay .station:hover .station-marker > circle:last-of-type { stroke-width: 4; }
-.overlay .train-marker { transform: scale(var(--k)); }
+/* 1.25 draws the train markers a quarter larger than their geometry, so the
+   nub and the id stay legible against the line strokes */
+.overlay .train-marker { transform: scale(calc(var(--k) * 1.25)); }
 .overlay .train text { text-anchor: middle; font-weight: 700; pointer-events: none; }
 .overlay .train-id { font-size: 9px; fill: #fff; }
 .overlay .halo { opacity: 0.35; }
