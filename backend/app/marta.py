@@ -23,6 +23,10 @@ API_URL = (
 # "T348S" -> 348 seconds behind schedule; negative means running early.
 _DELAY_RE = re.compile(r"^T(-?\d+)S$")
 
+# Which compass letter each line's geometry runs towards, used to point a train
+# that is sitting at a terminal with nowhere further to report.
+_FORWARD_DIRECTION = {"RED": "N", "GOLD": "N", "BLUE": "E", "GREEN": "E"}
+
 
 def load_api_key(env_path: Path | None = None) -> str:
     """Read MARTA_API_KEY from the environment, falling back to ./.env."""
@@ -91,6 +95,15 @@ def group_trains(rows: list[dict], geometry: Geometry) -> list[dict]:
         next_stop = dict(stops[0])
         next_stop["distance_m"] = round(abs(station["s"] - fix.s)) if station else None
 
+        # Which way along the line the train is travelling: compare where it is
+        # with the furthest stop it still reports.  A train waiting at a
+        # terminal reports nothing beyond itself, so fall back to its direction.
+        last = geometry.station(line, group[-1]["STATION"])
+        if last and abs(last["s"] - fix.s) > 1.0:
+            forward = last["s"] > fix.s
+        else:
+            forward = head["DIRECTION"] == _FORWARD_DIRECTION.get(line)
+
         delay = _parse_delay(head.get("DELAY"))
         trains.append({
             "id": train_id,
@@ -102,6 +115,8 @@ def group_trains(rows: list[dict], geometry: Geometry) -> list[dict]:
             "x": round(fix.x, 2),
             "y": round(fix.y, 2),
             "off_track_m": round(fix.off_track_m, 1),
+            # heading along the drawn line, in map degrees (0 = right, 90 = down)
+            "heading": round(geometry.bearing(line, fix.s, forward) or 0.0, 1),
             "is_realtime": head.get("IS_REALTIME") == "true",
             "event_time": _parse_event_time(head.get("EVENT_TIME")),
             "delay_seconds": delay,

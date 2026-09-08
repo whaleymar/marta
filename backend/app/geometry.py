@@ -55,6 +55,26 @@ class Geometry:
                 return st
         return None
 
+    def bearing(self, line: str, s: float, forward: bool) -> float | None:
+        """Direction the drawn line runs at arc length ``s``, in map degrees.
+
+        Measured over a window of samples rather than one step, so a flat spot
+        in the drawn path can't produce a wild angle.  ``forward`` is travel in
+        the direction of increasing ``s``; 0 deg points right, 90 deg down.
+        """
+        pts = self._projected.get(line)
+        if not pts:
+            return None
+        window = 4
+        i = max(0, min(len(pts) - 1, round(s / self._step[line])))
+        a = pts[max(0, i - window)]
+        b = pts[min(len(pts) - 1, i + window)]
+        dx, dy = b[2] - a[2], b[3] - a[3]
+        if dx == 0 and dy == 0:
+            return None
+        angle = math.degrees(math.atan2(dy, dx))
+        return angle if forward else (angle + 180) % 360
+
     def locate(self, line: str, lat: float, lon: float) -> Fix | None:
         """Snap a GPS fix onto the given line."""
         pts = self._projected.get(line)

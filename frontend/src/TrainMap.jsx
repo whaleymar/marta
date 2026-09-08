@@ -170,6 +170,16 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                             <circle r="14" fill="none" stroke="#11161c" strokeWidth="2.5" />
                           </>
                         )}
+                        {/* nub pointing the way the train is going along the
+                            line; its base tucks under the disc */}
+                        <path
+                          d="M 5 -5.5 L 17 0 L 5 5.5 Z"
+                          fill="#11161c"
+                          stroke="#fff"
+                          strokeWidth="1"
+                          strokeLinejoin="round"
+                          style={{ transform: `rotate(${t.heading}deg)` }}
+                        />
                         <circle
                           r="8"
                           fill={LINE_COLORS[t.line] || "#333"}
