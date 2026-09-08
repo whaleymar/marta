@@ -1,9 +1,21 @@
 :root {
-  --bg: #11161c;
-  --panel: #1a212a;
-  --line: #2b3540;
-  --text: #e8edf3;
-  --muted: #97a3b0;
+  /* MARTA's logo colours: blue, yellow, orange.  The neutrals below are all
+     mixed from the blue, so the chrome reads as one family; the four rail line
+     colours are deliberately left alone, since those identify the lines. */
+  --marta-blue: #3e78da;
+  --marta-yellow: #f7cd30;
+  --marta-orange: #ea7d09;
+
+  --bg: #0c1524;
+  --panel: #142139;
+  --panel-raised: #1b2c4b;
+  --line: #26395e;
+  --text: #eaf0fb;
+  --muted: #93a5c6;
+  --ink: #0c1524;
+
+  --accent: var(--marta-blue);
+  --accent-soft: rgba(62, 120, 218, 0.16);
   color-scheme: dark;
 }
 
@@ -23,21 +35,47 @@ body {
   align-items: center;
   gap: 24px;
   padding: 10px 18px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--panel-raised), var(--panel));
+  position: relative;
+}
+/* the three logo colours as a hairline along the bottom of the header */
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--marta-blue) 0 38%,
+    var(--marta-yellow) 38% 69%,
+    var(--marta-orange) 69% 100%
+  );
 }
 .topbar h1 { font-size: 16px; margin: 0; letter-spacing: 0.02em; }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
 .legend { display: flex; gap: 14px; flex-wrap: wrap; }
 .legend-item { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .legend-item i { width: 10px; height: 10px; border-radius: 50%; }
 .legend-item b { color: var(--text); font-variant-numeric: tabular-nums; }
+.legend-item i { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); }
 .feed-status { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-.feed-status .bad { color: #ff8080; }
+.feed-status .bad { color: var(--marta-orange); }
 
 main { display: flex; flex: 1; min-height: 0; }
 
-.map { position: relative; flex: 1; min-width: 0; background: #f4f6f8; overflow: hidden; }
-.map.loading { display: grid; place-items: center; color: #666; }
+.map { position: relative; flex: 1; min-width: 0; background: #eef2f9; overflow: hidden; }
+.map.loading { display: grid; place-items: center; color: var(--muted); }
 .map-viewport { width: 100% !important; height: 100% !important; }
 .map-hint {
   position: absolute;
@@ -45,8 +83,8 @@ main { display: flex; flex: 1; min-height: 0; }
   bottom: 12px;
   padding: 4px 9px;
   border-radius: 5px;
-  background: rgba(17, 22, 28, 0.72);
-  color: #d7dee6;
+  background: rgba(12, 21, 36, 0.78);
+  color: #d8e2f5;
   font-size: 12px;
   pointer-events: none;
 }
@@ -70,7 +108,7 @@ main { display: flex; flex: 1; min-height: 0; }
 .station-label {
   font-size: calc(var(--k) * 13px);
   font-weight: 600;
-  fill: #10151b;
+  fill: var(--ink);
   stroke: #fff;
   stroke-width: calc(var(--k) * 3.5px);
   paint-order: stroke;
@@ -82,6 +120,8 @@ main { display: flex; flex: 1; min-height: 0; }
 }
 
 aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+aside::-webkit-scrollbar { width: 10px; }
+aside::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
 
 .details { padding: 16px; }
 .details.empty { color: var(--muted); }
@@ -104,17 +144,21 @@ aside { width: 340px; border-left: 1px solid var(--line); background: var(--pane
   line-height: 1;
   cursor: pointer;
 }
+.close:hover { color: var(--marta-yellow); }
+
+:focus-visible { outline: 2px solid var(--marta-yellow); outline-offset: 2px; }
 
 .status {
   margin: 14px 0;
   padding: 8px 10px;
   border-radius: 6px;
   font-weight: 600;
-  background: #232c36;
+  background: var(--panel-raised);
+  border-left: 3px solid var(--muted);
 }
-.status.good { background: #16341f; color: #7ee2a0; }
-.status.warn { background: #3a2f14; color: #f3c460; }
-.status.bad { background: #3a1a1a; color: #ff9b9b; }
+.status.good { background: rgba(62, 120, 218, 0.18); border-color: var(--marta-blue); color: #b7cdf6; }
+.status.warn { background: rgba(247, 205, 48, 0.14); border-color: var(--marta-yellow); color: var(--marta-yellow); }
+.status.bad { background: rgba(234, 125, 9, 0.16); border-color: var(--marta-orange); color: #f9a748; }
 
 .details section { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .details h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 8px; }
@@ -151,18 +195,18 @@ aside { width: 340px; border-left: 1px solid var(--line); background: var(--pane
   text-align: left;
   cursor: pointer;
 }
-.arrivals button:hover { background: #232c36; }
+.arrivals button:hover { background: var(--accent-soft); }
 .arrival-where { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .arrival-dest { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arrival-train { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .arrival-when { display: flex; flex-direction: column; align-items: flex-end; }
 .arrival-eta { font-variant-numeric: tabular-nums; font-weight: 600; }
 .arrival-delay { font-size: 12px; white-space: nowrap; }
-.arrival-delay.warn { color: #f3c460; }
-.arrival-delay.bad { color: #ff9b9b; }
+.arrival-delay.warn { color: var(--marta-yellow); }
+.arrival-delay.bad { color: #f9a748; }
 
 .upcoming { list-style: none; margin: 0; padding: 0; }
-.upcoming li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #232c36; }
+.upcoming li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed var(--line); }
 .upcoming .eta { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .meta dd { color: var(--muted); font-size: 13px; }

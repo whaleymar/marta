@@ -20,6 +20,11 @@ import { LINE_COLORS } from "./format.js";
 // press counts as a drag, not a click.
 const DRAG_SLOP = 5;
 
+// match --ink and --marta-yellow in the stylesheet; SVG presentation attributes
+// can't read CSS custom properties on every browser
+const INK = "#0c1524";
+const SELECTED = "#f7cd30";
+
 export default function TrainMap({ geometry, trains, selection, onSelect }) {
   const selectedTrain = selection?.type === "train" ? selection.id : null;
   const selectedStation = selection?.type === "station" ? selection.name : null;
@@ -118,8 +123,8 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                     <g className="station-marker">
                       {selectedStation === s.name && (
                         <>
-                          <circle className="halo" r="17" fill="#11161c" />
-                          <circle r="12" fill="none" stroke="#11161c" strokeWidth="2.5" />
+                          <circle className="halo" r="17" fill={INK} />
+                          <circle r="12" fill="none" stroke={SELECTED} strokeWidth="3" />
                         </>
                       )}
                       {/* a bigger transparent disc so the dot is easy to hit */}
@@ -167,14 +172,14 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
                         {selected && (
                           <>
                             <circle className="halo" r="22" fill={LINE_COLORS[t.line]} />
-                            <circle r="16" fill="none" stroke="#11161c" strokeWidth="2.5" />
+                            <circle r="16" fill="none" stroke={SELECTED} strokeWidth="3" />
                           </>
                         )}
                         {/* nub pointing the way the train is going along the
                             line; its base tucks under the disc */}
                         <path
                           d="M 6 -6 L 19 0 L 6 6 Z"
-                          fill="#11161c"
+                          fill={INK}
                           stroke="#fff"
                           strokeWidth="1"
                           strokeLinejoin="round"

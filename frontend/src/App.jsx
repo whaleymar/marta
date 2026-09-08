@@ -81,7 +81,10 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>MARTA Live Trains</h1>
+        <div className="brand">
+          <img className="brand-mark" src="/logo.png" alt="" aria-hidden="true" />
+          <h1>MARTA Live Trains</h1>
+        </div>
         <div className="legend">
           {Object.keys(LINE_COLORS).map((line) => (
             <span key={line} className="legend-item">
