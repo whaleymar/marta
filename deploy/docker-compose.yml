@@ -1,0 +1,40 @@
+name: marta-vis
+
+# Ships only the app, and it is self-contained: it serves itself under BASE_PATH
+# and issues its own redirects, so a proxy in front is a plain pass-through and
+# is optional.  The `web` network just lets such a proxy reach it by name
+# (docker network create web).
+
+services:
+  marta:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      # Where this app serves itself, e.g. "/marta".  Runtime only -- change it
+      # and restart, no rebuild.  Empty or unset serves at the root.
+      BASE_PATH: ${MARTA_BASE_PATH:-}
+      # load_api_key() checks the environment before falling back to a .env
+      # file, so the key never has to go into the image.
+      MARTA_API_KEY: ${MARTA_API_KEY:?set MARTA_API_KEY in deploy/.env}
+    # Loopback only.  The proxy uses the `web` network, not this; it is here so
+    # you can hit the app directly when something looks wrong.
+    ports:
+      - "127.0.0.1:${MARTA_PORT:-8000}:8000"
+    restart: unless-stopped
+    healthcheck:
+      # "/" and deliberately not "/api/trains": that endpoint calls
+      # note_client(), so a health check would convince the backend that
+      # somebody is always watching and it would poll MARTA around the clock.
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:8000' + os.environ.get('BASE_PATH','') + '/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+    networks:
+      - web
+
+networks:
+  web:
+    external: true
+    name: web

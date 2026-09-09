@@ -4,6 +4,7 @@ import TrainDetails from "./TrainDetails.jsx";
 import StationDetails from "./StationDetails.jsx";
 import { fetchGeometry, fetchTrains } from "./api.js";
 import { LINE_COLORS } from "./format.js";
+import { url } from "./config.js";
 
 // The backend refreshes its snapshot every 5s; polling at the same rate keeps
 // the browser in step without adding load on MARTA.
@@ -82,7 +83,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <img className="brand-mark" src="/logo.png" alt="" aria-hidden="true" />
+          <img className="brand-mark" src={url("/logo.png")} alt="" aria-hidden="true" />
           <h1>MARTA Live Trains</h1>
         </div>
         <div className="legend">

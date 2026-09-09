@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { LINE_COLORS } from "./format.js";
+import { url } from "./config.js";
 
 /**
  * The map is the Wikipedia MARTA SVG with its baked-in text stripped out, so
@@ -99,7 +100,7 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
           <TransformComponent wrapperClass="map-viewport" contentClass="map-content">
             <div style={{ width, height, position: "relative" }}>
               <img
-                src="/marta_map.svg"
+                src={url("/marta_map.svg")}
                 width={width}
                 height={height}
                 alt="MARTA rail map"

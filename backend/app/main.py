@@ -15,17 +15,23 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .geometry import GEOMETRY_PATH, Geometry
 from .marta import fetch_rows, group_trains, load_api_key
+
+# Where this app is mounted, e.g. "/marta".  Read at runtime, so one image
+# serves at any path: the proxy passes requests through untouched, and the
+# frontend uses relative URLs, so neither needs rebuilding when this changes.
+BASE_PATH = os.environ.get("BASE_PATH", "").rstrip("/")
 
 POLL_SECONDS = 5.0
 # A browser polls every POLL_SECONDS, so this tolerates a couple of missed
@@ -114,7 +120,10 @@ app.add_middleware(
 )
 
 
-@app.get("/api/trains")
+router = APIRouter()
+
+
+@router.get("/api/trains")
 async def trains() -> JSONResponse:
     was_idle = not _has_clients()
     note_client()
@@ -134,7 +143,7 @@ async def trains() -> JSONResponse:
     })
 
 
-@app.get("/api/geometry")
+@router.get("/api/geometry")
 async def geometry_endpoint() -> JSONResponse:
     """Map size, line colours and station positions, in map-pixel coordinates."""
     note_client()  # a page is loading, so trains will be wanted in a moment
@@ -148,7 +157,11 @@ async def geometry_endpoint() -> JSONResponse:
     })
 
 
+# Routes go on before the static mount below, which would otherwise swallow
+# everything under BASE_PATH.
+app.include_router(router, prefix=BASE_PATH)
+
 # Serve the built frontend when it exists, so `vite build` gives a single origin.
 _dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 if _dist.exists():
-    app.mount("/", StaticFiles(directory=_dist, html=True), name="frontend")
+    app.mount(BASE_PATH or "/", StaticFiles(directory=_dist, html=True), name="frontend")

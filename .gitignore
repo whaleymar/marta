@@ -12,3 +12,6 @@ frontend/dist/
 
 # large upstream downloads re-fetched by tools/build_geometry.py
 tools/cache/
+
+# deploy secrets
+deploy/.env
