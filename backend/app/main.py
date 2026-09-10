@@ -50,11 +50,19 @@ snapshot: dict = {"updated_at": None, "version": 0, "trains": [], "error": "star
 
 _last_client_seen = 0.0  # monotonic clock
 _client_arrived = asyncio.Event()
+# Set when a client turns up after an idle spell, cleared by the poller once it
+# has a snapshot from after they arrived.  It has to be a flag rather than a
+# "were there clients a moment ago?" check, because a page load hits
+# /api/geometry and /api/trains together: whichever lands first marks the
+# client as seen, and the other would otherwise conclude it had missed nothing.
+_refresh_pending = False
 
 
 def note_client() -> None:
     """Record that a client just asked for data, waking the poller if needed."""
-    global _last_client_seen
+    global _last_client_seen, _refresh_pending
+    if not _has_clients():
+        _refresh_pending = True
     _last_client_seen = asyncio.get_running_loop().time()
     _client_arrived.set()
 
@@ -64,16 +72,17 @@ def _has_clients() -> bool:
 
 
 async def _wait_for_fresh(timeout: float = 3.0) -> None:
-    """Wait briefly for the next snapshot, so the first request after an idle
-    spell doesn't hand back trains from however long ago."""
-    version = snapshot["version"]
+    """Wait briefly for the poller to catch up, so the first request after an
+    idle spell doesn't hand back trains from however long ago.  Gives up on
+    timeout and serves what we have rather than leaving the page hanging."""
     loop = asyncio.get_running_loop()
     until = loop.time() + timeout
-    while snapshot["version"] == version and loop.time() < until:
+    while _refresh_pending and loop.time() < until:
         await asyncio.sleep(0.05)
 
 
 async def poll_forever() -> None:
+    global _refresh_pending
     api_key = load_api_key()
     async with httpx.AsyncClient() as client:
         while True:
@@ -97,6 +106,9 @@ async def poll_forever() -> None:
                 snapshot["error"] = f"{type(exc).__name__}: {exc}"
                 log.warning("poll failed: %s", snapshot["error"])
             snapshot["version"] += 1
+            # Even a failed poll clears this: waiting longer would only stall
+            # every request while MARTA is down, and we have nothing newer.
+            _refresh_pending = False
             await asyncio.sleep(max(0.0, POLL_SECONDS - (asyncio.get_running_loop().time() - started)))
 
 
@@ -125,9 +137,8 @@ router = APIRouter()
 
 @router.get("/api/trains")
 async def trains() -> JSONResponse:
-    was_idle = not _has_clients()
     note_client()
-    if was_idle:
+    if _refresh_pending:
         await _wait_for_fresh()
 
     updated = snapshot["updated_at"]
