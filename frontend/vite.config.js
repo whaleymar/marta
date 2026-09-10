@@ -8,6 +8,8 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   server: {
-    proxy: { "/api": "http://127.0.0.1:8000" },
+    // Where the dev server forwards /api.  Overridable so the frontend can be
+    // pointed at a backend on another port without a second config file
+    proxy: { "/api": process.env.MARTA_API_ORIGIN ?? "http://127.0.0.1:8000" },
   },
 });

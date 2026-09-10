@@ -21,6 +21,15 @@ import { url } from "./config.js";
 // press counts as a drag, not a click.
 const DRAG_SLOP = 5;
 
+// Station labels hold a constant size on screen, so the further the fit scale
+// is below 1 the larger they draw relative to the map under them.  A desktop
+// fits at around 0.6 and reads fine; a phone fits at half that and the downtown
+// names become one illegible pile.  Below this fit scale, then, the map opens
+// zoomed in rather than fitted -- the whole system is still a pinch away, since
+// the fit scale stays the minimum either way.
+const CRAMPED_FIT = 0.45;
+const OPENING_SCALE = 0.72;
+
 // match --ink and --marta-yellow in the stylesheet; SVG presentation attributes
 // can't read CSS custom properties on every browser
 const INK = "#0c1524";
@@ -31,7 +40,9 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
   const selectedStation = selection?.type === "station" ? selection.name : null;
   const { width, height } = geometry.map;
   const containerRef = useRef(null);
-  const [initialScale, setInitialScale] = useState(null);
+  // { min, initial }: the same number on a wide screen, and on a narrow one an
+  // opening zoom above the floor.  null until the container has been measured.
+  const [zoom, setZoom] = useState(null);
 
   const pressedAt = useRef(null);
   const wasDrag = (e) => {
@@ -39,6 +50,7 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
     return !!from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_SLOP;
   };
 
+  const measured = useRef(false);
   const setZoomScale = (scale) => {
     containerRef.current?.style.setProperty("--k", String(1 / scale));
   };
@@ -50,8 +62,16 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
       // exactly fills the viewport in its tighter dimension, so at the minimum
       // zoom the map's edges sit flush with the screen rather than inside it
       const s = Math.min(el.clientWidth / width, el.clientHeight / height);
-      setInitialScale(s > 0 ? s : 1);
-      setZoomScale(s > 0 ? s : 1);
+      const min = s > 0 ? s : 1;
+      const initial = min < CRAMPED_FIT ? OPENING_SCALE : min;
+      setZoom({ min, initial });
+      // Only the first measurement seeds --k.  After that the wrapper holds
+      // whatever zoom the reader is on -- a resize must not stamp the opening
+      // scale over it -- and onTransformed keeps --k in step.
+      if (!measured.current) {
+        measured.current = true;
+        setZoomScale(initial);
+      }
     };
     fit();
     // the fit scale is also the minimum zoom, so it has to track the window
@@ -81,11 +101,11 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
 
   return (
     <div className="map" ref={containerRef}>
-      {initialScale && (
+      {zoom && (
         <TransformWrapper
-          initialScale={initialScale}
-          minScale={initialScale}
-          maxScale={initialScale * 14}
+          initialScale={zoom.initial}
+          minScale={zoom.min}
+          maxScale={zoom.min * 14}
           centerOnInit
           // Keep the map covering the viewport: its edges can't be dragged
           // inside.  disablePadding drops the library's 100px of overshoot, and
@@ -206,7 +226,7 @@ export default function TrainMap({ geometry, trains, selection, onSelect }) {
           </TransformComponent>
         </TransformWrapper>
       )}
-      <div className="map-hint">scroll to zoom · drag to pan · click a train or station</div>
+      <div className="map-hint">pinch or scroll to zoom · drag to pan · tap a train or station</div>
     </div>
   );
 }

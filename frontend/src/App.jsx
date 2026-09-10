@@ -73,6 +73,11 @@ export default function App() {
     }
     return out.sort((a, b) => a.eta_seconds - b.eta_seconds);
   }, [trains, selection]);
+  // On narrow screens the panel is a bottom sheet over the map, so it only
+  // slides up once there is something to show.
+  const panelOpen = !!(
+    selection?.type === "station" ? stations[selection.name] : selectedTrain
+  );
   const counts = useMemo(() => {
     const out = {};
     for (const t of trains) out[t.line] = (out[t.line] || 0) + 1;
@@ -100,7 +105,8 @@ export default function App() {
             <span className="bad">feed error: {error}</span>
           ) : feed?.updated_at ? (
             <span>
-              {trains.length} trains · updated {new Date(feed.updated_at).toLocaleTimeString()}
+              {trains.length} trains · <span className="feed-verb">updated </span>
+              {new Date(feed.updated_at).toLocaleTimeString()}
             </span>
           ) : (
             <span>connecting…</span>
@@ -119,7 +125,7 @@ export default function App() {
         ) : (
           <div className="map loading">loading map…</div>
         )}
-        <aside>
+        <aside className={panelOpen ? "open" : ""}>
           {selection?.type === "station" ? (
             <StationDetails
               station={stations[selection.name]}
