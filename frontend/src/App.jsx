@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import TrainMap from "./TrainMap.jsx";
 import TrainDetails from "./TrainDetails.jsx";
 import StationDetails from "./StationDetails.jsx";
@@ -9,6 +9,13 @@ import { url } from "./config.js";
 // The backend refreshes its snapshot every 5s; polling at the same rate keeps
 // the browser in step without adding load on MARTA.
 const REFRESH_MS = 5000;
+
+// How far the bottom sheet can be dragged, as a share of the area it covers.
+// The floor keeps the header reachable; the ceiling keeps some map in view.
+const SHEET_MIN = 0.2;
+const SHEET_MAX = 0.85;
+// how much one arrow key press moves the sheet edge
+const SHEET_STEP = 40;
 
 export default function App() {
   const [geometry, setGeometry] = useState(null);
@@ -84,6 +91,40 @@ export default function App() {
     return out;
   }, [trains]);
 
+  // Dragging the sheet's grip resizes it.  Height is held as a pixel value and
+  // handed to the stylesheet as --sheet-h; only the narrow-screen rules read
+  // it, so the desktop panel is unaffected by whatever was dragged on a phone.
+  const asideRef = useRef(null);
+  const dragFrom = useRef(null);
+  const [sheetHeight, setSheetHeight] = useState(null);
+
+  const clampSheet = (px) => {
+    const area = asideRef.current?.parentElement?.clientHeight ?? 0;
+    return Math.round(Math.min(Math.max(px, area * SHEET_MIN), area * SHEET_MAX));
+  };
+  const sheetNow = () => asideRef.current?.getBoundingClientRect().height ?? 0;
+
+  const startResize = (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragFrom.current = { y: e.clientY, height: sheetNow() };
+  };
+  const onResize = (e) => {
+    const from = dragFrom.current;
+    if (!from) return;
+    // dragging up is a smaller clientY, and makes the sheet taller
+    setSheetHeight(clampSheet(from.height + (from.y - e.clientY)));
+  };
+  const endResize = (e) => {
+    dragFrom.current = null;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+  };
+  const nudgeResize = (e) => {
+    const step = e.key === "ArrowUp" ? SHEET_STEP : e.key === "ArrowDown" ? -SHEET_STEP : 0;
+    if (!step) return;
+    e.preventDefault();
+    setSheetHeight(clampSheet(sheetNow() + step));
+  };
+
   return (
     <div className="app">
       <header className="topbar">
@@ -125,7 +166,23 @@ export default function App() {
         ) : (
           <div className="map loading">loading map…</div>
         )}
-        <aside className={panelOpen ? "open" : ""}>
+        <aside
+          ref={asideRef}
+          className={panelOpen ? "open" : ""}
+          style={sheetHeight ? { "--sheet-h": `${sheetHeight}px` } : undefined}
+        >
+          <div
+            className="sheet-grip"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize panel"
+            tabIndex={0}
+            onPointerDown={startResize}
+            onPointerMove={onResize}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
+            onKeyDown={nudgeResize}
+          />
           {selection?.type === "station" ? (
             <StationDetails
               station={stations[selection.name]}

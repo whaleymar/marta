@@ -219,6 +219,10 @@ aside::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
 
 .meta dd { color: var(--muted); font-size: 13px; }
 
+/* the sheet's drag handle; a real element rather than a pseudo-element so it
+   can take the resize gesture, and only shown once the panel is a sheet */
+.sheet-grip { display: none; }
+
 /* --- narrow screens ------------------------------------------------------ */
 
 /* the panel can give the map some room back before it has to leave the row */
@@ -250,7 +254,10 @@ aside::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
     right: 0;
     bottom: 0;
     width: auto;
-    max-height: 55%;
+    /* --sheet-h is written by the resize drag.  Until then the sheet sizes to
+       its content, capped so it can never cover the whole map. */
+    height: var(--sheet-h, auto);
+    max-height: var(--sheet-h, 55%);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -262,13 +269,24 @@ aside::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
     transition: transform 220ms ease;
   }
   aside.open { transform: none; }
-  /* grab handle, so the sheet reads as something that can be sent away again */
-  aside::before {
-    content: "";
+  .sheet-grip {
+    display: block;
     flex: none;
+    position: relative;
+    height: 22px;
+    cursor: ns-resize;
+    /* the drag is ours; without this the browser scrolls instead */
+    touch-action: none;
+    user-select: none;
+  }
+  .sheet-grip::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: 50%;
     width: 38px;
     height: 4px;
-    margin: 8px auto 0;
+    margin-left: -19px;
     border-radius: 2px;
     background: var(--line);
   }
@@ -285,9 +303,19 @@ aside::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; }
   /* keep the close button in reach once the details are scrolled */
   .details header {
     position: sticky;
-    top: 0;
+    /* The sheet's top edge can land on a fractional pixel, and a background
+       that starts exactly there only half-covers the device pixel row it
+       shares with the content scrolling underneath -- which shows up as a
+       sliver of the list above the title.  So the header sits a pixel high,
+       its edge safely outside the scrollport, and pays the pixel back in
+       padding.  The negative margin is what keeps it there when the header is
+       at rest too: matching its resting and stuck positions is what stops it
+       twitching upwards the moment the list starts to scroll. */
+    top: -1px;
+    margin-top: -1px;
+    padding-top: 13px;
     z-index: 1;
-    padding: 12px 0 10px;
+    padding-bottom: 10px;
     background: var(--panel);
   }
   .details.empty { padding-top: 12px; }
