@@ -11,7 +11,7 @@ def read_env():
 SECRETS = read_env()
 
 MARTA_API_KEY = SECRETS["MARTA_API_KEY"]
-url = f"https://developerservices.itsmarta.com:18096/itsmarta/railrealtimearrivals/developerservices/traindata?apiKey={MARTA_API_KEY}"
+url = f"https://developerservices.itsmarta.com/mcsmrail/itsmarta/railrealtimearrivals/developerservices/traindata?apiKey={MARTA_API_KEY}"
 
 pl = requests.get(url)
 print(pl.json())

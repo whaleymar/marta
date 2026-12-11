@@ -16,7 +16,7 @@ import httpx
 from .geometry import Geometry
 
 API_URL = (
-    "https://developerservices.itsmarta.com:18096/itsmarta/railrealtimearrivals"
+    "https://developerservices.itsmarta.com/mcsmrail/itsmarta/railrealtimearrivals"
     "/developerservices/traindata"
 )
 
